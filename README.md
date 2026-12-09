@@ -1,7 +1,7 @@
 # Glowing 50 cm Santa Claus: 3D printed one colour per part, 49 WS2812B LEDs, ESP8266 and Home Assistant
 
 > 📖 **Full article with step-by-step explanations (in Italian):**  
-> **[Glowing 50 cm Santa Claus - www.emgi.it]({{URL_EMGI}})**
+> **[Glowing 50 cm Santa Claus - www.emgi.it](https://www.emgi.it/2026/12/09/babbo-natale-luminoso-50-cm-stampa-3d/)**
 >
 > More electronics, Arduino, ESP32, Home Assistant and 3D printing projects at **[www.emgi.it](https://www.emgi.it)**
 
