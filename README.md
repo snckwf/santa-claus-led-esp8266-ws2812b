@@ -4,6 +4,8 @@
 > **[Glowing 50 cm Santa Claus - www.emgi.it](https://www.emgi.it/2026/12/09/babbo-natale-luminoso-50-cm-stampa-3d/)**
 >
 > More electronics, Arduino, ESP32, Home Assistant and 3D printing projects at **[www.emgi.it](https://www.emgi.it)**
+>
+> Also on: [Hackster](https://www.hackster.io/sandrinmassimiliano/glowing-3d-printed-santa-ws2812b-leds-and-home-assistant-52bab2) · [Thingiverse](https://www.thingiverse.com/thing:7448473) · [Printables](https://www.printables.com/model/1948503) · [Makeronline](https://www.makeronline.com/en/model/x/861058.html)
 
 ![Glowing 50 cm Santa Claus](images/cover.png)
 
