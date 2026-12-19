@@ -2,7 +2,7 @@
   ============================================================================
   Babbo Natale luminoso 50 cm - firmware
   Progetto : Babbo Natale luminoso 50 cm - www.emgi.it
-  Ultima modifica: 09/12/2026
+  Ultima modifica: 19/12/2026
   Scheda   : Wemos D1 mini (ESP8266)   FQBN: esp8266:esp8266:d1_mini
              Flash 4MB (FS:2MB OTA:~1019KB) - impostazione predefinita
   Librerie : NeoPixelBus by Makuna, PubSubClient, ArduinoJson 7, LittleFS, ArduinoOTA,
@@ -16,7 +16,7 @@
                          ingressi non usati 2A/3A/4A (pin 5, 9, 12) a GND, 2OE/3OE/4OE (pin 4, 10, 13) a +5 V
    D1 mini D5 (GPIO14) -> pulsante momentaneo -> GND   (INPUT_PULLUP interno)
    D1 mini D4 (GPIO2)  -> TX di debug (Serial1, 115200) - solo se DEBUG_SERIALE = 1
-   D1 mini 5V          -> +5 V dopo la presa DC (alimentatore 5 V 4 A), condensatore 1000 uF tra +5 V e GND
+   D1 mini 5V          -> +5 V dall'alimentatore 230 V -> 5 V 4 A nello scarpone, condensatore 1000 uF tra +5 V e GND
    GND comune tra alimentatore, D1 mini, 74HCT125 e LED.
   ----------------------------------------------------------------------------
   PERCHE' GPIO3 (RX): con il metodo DMA (I2S) di NeoPixelBus i dati dei LED escono
@@ -44,7 +44,7 @@
 #include "pagina_web.h"
 
 // ------------------------------- CONFIGURAZIONE ------------------------------
-#define FW_VERSION       "1.2.0"
+#define FW_VERSION       "1.2.1"
 #define DEVICE_ID        "babbo_natale"            // topic e unique_id
 #define DEVICE_NAME      "Babbo Natale"
 #define DEVICE_MODEL     "Babbo Natale 50 cm WS2812B"
@@ -87,20 +87,19 @@ const float    CRESC_HZ_INIZIO = 1.0f;     //    frequenza all'inizio della fase
 const float    CRESC_HZ_FINE   = 15.0f;    //    frequenza alla fine della fase b
 const uint32_t CRESC_TUTTO_MS  = 5000;     // c. tutto acceso fisso, poi riparte da a.
 
-// Altezza di ogni LED in mm da sotto gli scarponi (indice 0 = LED 1), stimata dal modello montato
-// (cablaggio\altezze_led.py, stessi punti della figura della guida). Correggere qui dopo il montaggio:
-// la tabella e' anche nella scheda progetto (sezione LED).
+// Altezza di ogni LED in mm da sotto gli scarponi (indice 0 = LED 1), dalle posizioni reali di staffe e clip
+// calcolate sul modello montato (vedi la guida di montaggio). Correggere qui dopo il montaggio, misurando i LED col metro.
 const uint16_t ALTEZZA_LED[49] PROGMEM = {
-   57,  60,  95,  68, 109,                 //  1- 5 risvolto scarpone dx
-  105, 100,  74,  92,                      //  6- 9 risvolto scarpone sx
-  135, 131, 179, 123, 141, 166, 164, 138, 166, 138, 178,   // 10-20 bordo inferiore
-  225, 297,                                // 21-22 bordo frontale sx
-  274, 309,                                // 23-24 polsino sx
-  373, 365, 350,                           // 25-27 bordo frontale dx + colletto
-  293, 224,                                // 28-29 polsino dx
-  298, 344, 335, 394, 413, 398, 441, 395, 353,             // 30-38 barba + baffi
-  433, 433, 433,                           // 39-41 testa (dietro il viso)
-  432, 380, 396, 413, 376, 387, 443, 472   // 42-49 risvolto cappello + sopracciglia
+   73,  88,  94,  73,  86,                 // 1- 5 risvolto scarpone dx
+   70,  85,  94,  85,                      // 6- 9 risvolto scarpone sx
+  141, 146, 156, 158, 159, 162, 161, 156, 166, 152, 153, // 10-20 bordo inferiore
+  271, 260,                                // 21-22 bordo frontale sx
+  279, 304,                                // 23-24 polsino sx
+  356, 361, 369,                           // 25-27 bordo frontale dx + colletto
+  285, 238,                                // 28-29 polsino dx
+  355, 338, 320, 322, 322, 355, 378, 378, 393, // 30-38 barba + baffi
+  447, 464, 446,                           // 39-41 testa (dietro il viso)
+  451, 434, 424, 415, 386, 396, 426, 431   // 42-49 risvolto cappello + sopracciglia
 };
 
 // Zone dei LED (indice 0 = LED 1 della catena, ordine della scheda progetto)
@@ -269,7 +268,7 @@ void aggiungiDevice(JsonDocument& doc) {
   d["identifiers"][0] = String(DEVICE_ID "_") + String(ESP.getChipId(), HEX);
   d["name"]           = DEVICE_NAME;
   d["model"]          = DEVICE_MODEL;
-  d["manufacturer"]   = "DIY";
+  d["manufacturer"]   = "Massi";
   d["sw_version"]     = FW_VERSION;
   doc["availability_topic"] = T_STATUS;
 }
