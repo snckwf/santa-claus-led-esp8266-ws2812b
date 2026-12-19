@@ -39,14 +39,14 @@ A **50 cm Santa Claus** (299 × 314 × 500 mm) 3D printed in PLA **one colour pe
 | Pink | 1 | face and nose | 9 g |
 | **Figure total** | **25** | | **~1.1 kg** |
 
-Service parts: **2 black base plates** that close the boots (the right one holds the electronics), **14 LED clips** and **40 LED brackets** in white (a few spares included): about 350 g more. All STL files are in [`stl/`](stl/) (already oriented for printing and lying on Z = 0), STEP files of parts 26–29 in [`step/`](step/).
+Service parts: **2 black base plates** that close the boots (the right one holds the electronics), **28 LED clips** and **27 LED brackets** in white (a few spares included): about 350 g more. All STL files are in [`stl/`](stl/) (already oriented for printing and lying on Z = 0), STEP files of parts 26–29 in [`step/`](step/).
 
 | File | Colour | Qty |
 |---|---|---|
 | `01_boot_right_black` … `25_sack_tail_green` | as in the name | 1 each |
 | `26_base_plate_right_black`, `27_base_plate_left_black` | black | 1 each |
-| `28_led_clip_white` | white | 14 (12 + 2 spare) |
-| `29_led_bracket_white` | white | 40 (37 + 3 spare) |
+| `28_led_clip_white` | white | 28 (25 + 3 spare) |
+| `29_led_bracket_white` | white | 27 (24 + 3 spare) |
 
 Joints have a 1.6 mm **gluing lip** on the inside and two **asymmetric keys** per joint, so every part fits only in its place. Inside, the figure is one continuous hollow from the base plates to the tip of the hat, for wires and light.
 
@@ -108,10 +108,13 @@ The right base plate holds the perfboard, two guides for the D1 mini (USB reacha
 
 **LED clip**: snap-in channel for a 10 mm round PCB or a strip piece. **LED bracket**: a bridge glued on the white shell that holds the clip **20 mm** away from the wall, for a soft glow instead of a bright dot.
 
-LEDs: **WS2812B on a 10 mm round PCB, 5 V** (a pack of 100 covers the 49 LEDs plus spares). Brackets go on the white shells (boot cuffs, coat bottom trim, beard, hat trim), clips on the red/pink wall facing the narrow white parts (front trims, sleeve cuffs, head).
+LEDs: **WS2812B on a 10 mm round PCB, 5 V** (a pack of 100 covers the 49 LEDs plus spares). Every bracket and clip position was computed on the assembled model: brackets spread every 5–6 cm on the inner wall of the white shells, feet clear of keys, glue lips and neighbouring parts, no bracket touching another one, 120° light cone covering 68–100 % of each white part. Where a 55 mm bracket does not fit (boot cuffs, sleeve cuffs, head, parts of beard and hat trim) a clip goes on the wall facing the white part: **24 brackets and 25 clips**. The assembly guide has one card per part with a picture, distances in mm from an edge or the centre line, and the wire length to the next LED.
 
 ![LED bracket glued on the white shell](assembly/step_led_bracket.png)
 ![LED clip glued on the red wall](assembly/step_led_clip.png)
+
+![Where the brackets and clips go: coat bottom trim](assembly/led_positions_coat_trim.png)
+![Where the brackets and clips go: beard](assembly/led_positions_beard.png)
 
 ## Firmware
 
