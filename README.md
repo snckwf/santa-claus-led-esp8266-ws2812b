@@ -97,6 +97,9 @@ Joints have a 1.6 mm **gluing lip** on the inside and two **asymmetric keys** pe
 
 ![Electronics wiring](assembly/wiring_electronics.png)
 ![LED chain](assembly/wiring_led_chain.png)
+![Perfboard of the 74HCT125 level shifter](assembly/wiring_perfboard.png)
+
+**Perfboard** (30 × 40 mm, 11 × 15 holes): component side and mirrored solder side, hole by hole, with the soldering order and the multimeter checks to do before plugging in the 74HCT125.
 
 The right base plate holds the perfboard, two guides for the D1 mini (USB reachable by removing the plate) and a slotted cable gland, so the LED wires go in without removing the connector.
 
@@ -104,6 +107,11 @@ The right base plate holds the perfboard, two guides for the D1 mini (USB reacha
 ![LED clip and bracket](images/led_clip_and_bracket.png)
 
 **LED clip**: snap-in channel for a 10 mm round PCB or a strip piece. **LED bracket**: a bridge glued on the white shell that holds the clip **20 mm** away from the wall, for a soft glow instead of a bright dot.
+
+LEDs: **WS2812B on a 10 mm round PCB, 5 V** (a pack of 100 covers the 49 LEDs plus spares). Brackets go on the white shells (boot cuffs, coat bottom trim, beard, hat trim), clips on the red/pink wall facing the narrow white parts (front trims, sleeve cuffs, head).
+
+![LED bracket glued on the white shell](assembly/step_led_bracket.png)
+![LED clip glued on the red wall](assembly/step_led_clip.png)
 
 ## Firmware
 
@@ -154,7 +162,7 @@ Topics: `babbo_natale/status` (LWT), `babbo_natale/luce/state`, `babbo_natale/lu
 
 ## Assembly
 
-The full **assembly and wiring guide** (21 steps with a render per step, parts list, wiring, first power-on and safety checks) is in [`assembly/`](assembly/), as HTML and PDF (in Italian: download the HTML and open it in the browser). In short: **mount and test the LEDs on every white part before gluing**, then glue from the bottom up (boots, legs, coat, belt, arms, beard and face, sack, hat), testing the chain at every level; electronics in the right base plate last.
+The full **assembly and wiring guide** (22 steps with a render per step, parts list, wiring, perfboard layout of the level shifter, LED mounting details, first power-on and safety checks) is in [`assembly/`](assembly/), as HTML and PDF (in Italian: download the HTML and open it in the browser). In short: **mount and test the LEDs on every white part before gluing**, then glue from the bottom up (boots, legs, coat, belt, arms, beard and face, sack, hat), testing the chain at every level; electronics in the right base plate last.
 
 ![LED positions](assembly/led_positions.png)
 
