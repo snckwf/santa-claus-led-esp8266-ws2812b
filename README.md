@@ -71,10 +71,12 @@ Joints have a 1.6 mm **gluing lip** on the inside and two **asymmetric keys** pe
 | 74HCT125 | 1 | 3.3 V → 5 V level shifter for the data line |
 | 330 Ω resistor | 1 | in series on the data line |
 | 1000 µF 10 V capacitor | 1 | on the 5 V input |
-| 30 × 40 mm perfboard | 1 | 74HCT125 and capacitor, on 4 standoffs of the base plate |
-| 5 V 4 A power supply, 5.5/2.1 plug | 1 | still to decide: external adapter or IRM-20-5 module inside the boot |
-| 5.5/2.1 DC panel socket (M8) + 12 mm push button (NO) | 1 + 1 | on the back of the right heel |
-| 3.15 A fast fuse + inline holder | 1 | on +5 V, recommended |
+| 70 × 30 mm perfboard (3 × 7 cm, 10 × 24 holes, M2 corner holes) | 1 | 74HCT125 on a DIP-14 socket, capacitor, J5 screw terminal; on 4 standoffs of the base plate |
+| 230 V → 5 V 4 A (20 W) enclosed power supply, class II, with internal fuse, short-circuit and overload protection | 1 | in the LEFT boot, chosen to fit: free space about 109 × 37 mm base up to 30 mm high (or 69 × 45 × 30 mm, 97 × 37 × 40 mm); in the heel the space stays open towards the leg with a 75 × 33 mm base; fixed with thick double-sided tape or cable ties, 230 V terminals covered |
+| Mains cable 2 × 0.75 mm² with plug, round 5–6.5 mm, and PG7 cable gland | 1.5–2 m + 1 | gland in a 12.7 mm hole in the back of the LEFT heel (strain relief) |
+| 5 V cable 2 × 0.75 mm² red/black | 40 cm | from the power supply (left boot) over the base plates to J5 (right boot) |
+| 12 mm push button (NO) | 1 | on the back of the right heel |
+| 2-pole screw terminal, 5.08 mm pitch | 1 | J5, 5 V input on the perfboard |
 | AWG 22 red/black wire, AWG 26–28 wire, JST-SM 3-pin connectors | – / ~10 | power line, data and short links, one connector between two parts |
 | M3 heat-set inserts, M3×8 countersunk screws, M2×5 self-tapping screws | 6 + 6 + 4 | base plates and perfboard |
 | 8 mm adhesive rubber feet | 8 | under the base plates |
@@ -86,8 +88,10 @@ Joints have a 1.6 mm **gluing lip** on the inside and two **asymmetric keys** pe
 | RX | GPIO3 | 74HCT125 1A (pin 2) → 1Y (pin 3) → 330 Ω → DIN of LED 1 |
 | D5 | GPIO14 | push button to GND (internal pull-up) |
 | D4 | GPIO2 | free (optional debug TX on Serial1) |
-| 5V | – | +5 V after the DC socket, 1000 µF to GND |
+| 5V (VBUS on V4 boards) | – | +5 V bar of the perfboard (from the power supply in the left boot via J5), 1000 µF to GND |
 | G | – | common GND (power supply, 74HCT125, LEDs) |
+
+Mains side: brown = live (L), blue = neutral (N), 2-wire cable (class II power supply, no earth). There is **no DC socket and no external fuse**: the power supply must have its own internal protections, its 230 V terminals must be covered, and the cable must always be held by the PG7 gland. Work on it only with the plug pulled out.
 
 74HCT125: pin 1 (1/OE) to GND, pin 14 to +5 V, pin 7 to GND; unused inputs (pins 5, 9, 12) to GND, the other /OE (pins 4, 10, 13) to +5 V.
 
@@ -98,8 +102,11 @@ Joints have a 1.6 mm **gluing lip** on the inside and two **asymmetric keys** pe
 ![Electronics wiring](assembly/wiring_electronics.png)
 ![LED chain](assembly/wiring_led_chain.png)
 ![Perfboard of the 74HCT125 level shifter](assembly/wiring_perfboard.png)
+![Wemos D1 mini V4.0.0 pinout with the pins used](assembly/wiring_d1_mini_pinout.png)
 
-**Perfboard** (30 × 40 mm, 11 × 15 holes): component side and mirrored solder side, hole by hole, with the soldering order and the multimeter checks to do before plugging in the 74HCT125.
+**Perfboard** (70 × 30 mm, 10 × 24 holes, used whole): component side and mirrored solder side, hole by hole, with the soldering order and the multimeter checks to do before plugging in the 74HCT125. The standoffs use a 26 × 66 mm hole spacing: measure your board, the spacing is a parameter of the base plate model.
+
+**D1 mini pinout** (our own drawing of the V4.0.0 board, top and bottom view): RX/GPIO3 = LED data, D5/GPIO14 = button, VBUS = +5 V, GND. On older V2/V3 boards the VBUS pin is labelled 5V. Unplug J5 before connecting the USB cable.
 
 The right base plate holds the perfboard, two guides for the D1 mini (USB reachable by removing the plate) and a slotted cable gland, so the LED wires go in without removing the connector.
 
@@ -156,7 +163,7 @@ Topics: `babbo_natale/status` (LWT), `babbo_natale/luce/state`, `babbo_natale/lu
 | Network name and topics | sketch: `HOSTNAME`, `DEVICE_ID`, `DEVICE_NAME` | `"babbo-natale"` | change them if you build two figures |
 | Button pin | sketch: `PIN_PULSANTE` | `14` (D5) | the data pin is fixed on GPIO3 (DMA) |
 | Number of LEDs and zones | sketch: `NUM_LEDS`, `BORDI_*`, `BARBA_*`, `TESTA_*`, `CAPP_*` | `49` | keep the height table the same length |
-| LED heights | sketch: `ALTEZZA_LED[49]` | `57, 60, 95, …` (mm) | estimated from the model: measure them on the real figure |
+| LED heights | sketch: `ALTEZZA_LED[49]` | `73, 88, 94, …` (mm) | computed from the bracket and clip positions: measure them on the real figure |
 | "Bottom to top" timing | sketch: `SALITA_*` | `3000`, `2000`, `3000` ms | rise, hold, fall |
 | "Crescendo" timing | sketch: `CRESC_*` | `5000`, `6000`, `5000` ms, 1 → 15 Hz | phase lengths and blink speed |
 | Brightness limit | sketch: `LIMITE_BIANCO` | `204` (80 %) | don't raise it without checking power supply and wires |
@@ -176,10 +183,10 @@ The full **assembly and wiring guide** (22 steps with a render per step, parts l
 - ✅ firmware with Home Assistant, web page and effects, running on the D1 mini
 - ⏳ printing and assembly
 - ⏳ testing the mounted LEDs (effects seen for real, LED heights measured)
-- ⏳ power supply choice: external 5 V 4 A or IRM-20-5 module inside the boot
+- ✅ mains input: 230 V cable with PG7 gland in the left heel, class II 5 V 4 A power supply in the left boot
 - ⏳ base plates: third screw at the heel
 
-Last modified: 09/12/2026
+Last modified: 19/12/2026
 
 ## License
 
