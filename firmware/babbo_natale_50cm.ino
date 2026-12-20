@@ -2,7 +2,7 @@
   ============================================================================
   Babbo Natale luminoso 50 cm - firmware
   Progetto : Babbo Natale luminoso 50 cm - www.emgi.it
-  Ultima modifica: 19/12/2026
+  Ultima modifica: 20/12/2026
   Scheda   : Wemos D1 mini (ESP8266)   FQBN: esp8266:esp8266:d1_mini
              Flash 4MB (FS:2MB OTA:~1019KB) - impostazione predefinita
   Librerie : NeoPixelBus by Makuna, PubSubClient, ArduinoJson 7, LittleFS, ArduinoOTA,
@@ -25,8 +25,12 @@
   (il pin e' occupato): niente Serial.begin(); il debug va su Serial1 (GPIO2, solo TX).
   Per caricare via USB non serve scollegare nulla (il 74HCT125 ha ingresso ad alta impedenza).
   ----------------------------------------------------------------------------
-  PULSANTE: click = acceso/spento; doppio click = luminosita' 30/60/100 %;
-            pressione lunga 1 s = effetto successivo.
+  SEMPRE ACCESO: niente on/off. I comandi OFF (Home Assistant, pagina web) sono ignorati e la luce
+            resta ON. Luminosita', colore e zone restano regolabili.
+  CICLO AUTOMATICO: all'accensione (e a ogni riavvio) gli effetti si alternano in ordine, CICLO_MS (10 s)
+            ciascuno, all'infinito; a ogni cambio lo stato dell'effetto riparte da zero.
+  PULSANTE: ogni pressione esce dal ciclo e passa all'effetto successivo, che resta fisso; dopo l'ultimo
+            effetto si torna a "Ciclo automatico". L'effetto scelto NON viene salvato.
   LIMITE DI CORRENTE: la luminosita' 100 % corrisponde all'80 % del bianco pieno
             (49 LED x 60 mA x 0,8 = 2,35 A max) -> alimentatore 5 V 4 A con margine.
   ============================================================================
@@ -44,7 +48,7 @@
 #include "pagina_web.h"
 
 // ------------------------------- CONFIGURAZIONE ------------------------------
-#define FW_VERSION       "1.2.1"
+#define FW_VERSION       "1.3.0"
 #define DEVICE_ID        "babbo_natale"            // topic e unique_id
 #define DEVICE_NAME      "Babbo Natale"
 #define DEVICE_MODEL     "Babbo Natale 50 cm WS2812B"
@@ -63,9 +67,8 @@ const uint32_t DIAG_MS           = 60000;  // diagnostica ogni 60 s
 const uint32_t MQTT_RIPROVA_MS   = 5000;
 const uint32_t WIFI_RIPROVA_MS   = 30000;
 const uint32_t DEBOUNCE_MS       = 25;
-const uint32_t LUNGO_MS          = 1000;
-const uint32_t DOPPIO_MS         = 350;
 const uint32_t FRAME_VELOCE_MS   = 10;     // strobo e crescendo: 100 fotogrammi/s (lampi da 30 ms, 15 Hz)
+const uint32_t CICLO_MS          = 10000;  // "Ciclo automatico": durata di ogni effetto
 
 // --- Effetto "Dal basso all'alto" (v1.2.0) ---
 const uint16_t SALITA_ALTEZZA_MM = 500;    // dagli scarponi (0) al pompon
@@ -120,10 +123,11 @@ const char* const ZONA_NOME[N_ZONE] = { "Zona bordi", "Zona barba e viso", "Zona
 const char* const EFFETTI[] = { "Statico", "Fuoco del camino", "Respiro", "Arcobaleno",
                                 "Scintillio", "Neve", "Barba bianca",
                                 "Dal basso all'alto", "Strobo casuale", "Crescendo" };
-// i nuovi effetti vanno sempre in fondo: l'indice e' salvato in /stato.json
+// ordine del ciclo automatico e del pulsante (l'effetto non e' piu' salvato in /stato.json)
 enum Effetto : uint8_t { E_STATICO, E_FUOCO, E_RESPIRO, E_ARCOBALENO, E_SCINTILLIO, E_NEVE, E_BARBA,
                          E_SALITA, E_STROBO, E_CRESCENDO, N_EFFETTI };
-const uint8_t LUMINOSITA_PASSI[] = { 77, 153, 255 };    // 30 / 60 / 100 %
+// voce in piu' nella lista di Home Assistant e della pagina web (non e' un effetto: alterna gli altri)
+const char* const NOME_CICLO = "Ciclo automatico";
 
 // ------------------------------- TOPIC MQTT ----------------------------------
 const char* T_STATUS     = DEVICE_ID "/status";
@@ -147,14 +151,16 @@ PubSubClient mqtt(wifiClient);
 ESP8266WebServer web(80);
 
 // ------------------------------- STATO ---------------------------------------
+// sempre acceso: nessun campo on/off. effetto = effetto mostrato ora (anche durante il ciclo)
 struct Stato {
-  bool    acceso      = true;
   uint8_t r = 255, g = 40, b = 20;      // colore (rosso natalizio)
   uint8_t luminosita  = 255;            // 0-255 come Home Assistant (255 = 80 % reale)
-  uint8_t effetto     = E_STATICO;
+  uint8_t effetto     = E_STATICO;      // non salvato
+  bool    ciclo       = true;           // "Ciclo automatico" attivo (non salvato: all'avvio sempre true)
   bool    zona[N_ZONE] = { true, true, true };
 } st;
 
+uint32_t inizioPasso         = 0;       // ciclo: istante in cui e' partito l'effetto corrente
 bool     salvataggioPendente = false;
 uint32_t ultimaModifica      = 0;
 bool     ridisegna           = true;    // per l'effetto statico: ridisegna solo se cambia qualcosa
@@ -176,9 +182,27 @@ Zona zonaDelLed(uint16_t i) {
   return Z_CAPPELLO;
 }
 
+// indice dell'effetto; N_EFFETTI = "Ciclo automatico"; 255 = sconosciuto
 uint8_t indiceEffetto(const char* nome) {
   for (uint8_t i = 0; i < N_EFFETTI; i++) if (strcmp(nome, EFFETTI[i]) == 0) return i;
+  if (strcmp(nome, NOME_CICLO) == 0) return N_EFFETTI;
   return 255;
+}
+
+// voce selezionata in HA / pagina web: "Ciclo automatico" oppure il nome dell'effetto fisso
+const char* modalita() { return st.ciclo ? NOME_CICLO : EFFETTI[st.effetto]; }
+
+// avvia il ciclo dal primo effetto
+void avviaCiclo() {
+  st.ciclo = true;
+  st.effetto = E_STATICO;
+  inizioPasso = millis();
+}
+
+// effetto fisso (esce dal ciclo)
+void effettoFisso(uint8_t e) {
+  st.ciclo = false;
+  st.effetto = e;
 }
 
 // scala un canale per luminosita' utente e tetto dell'80 %
@@ -193,9 +217,11 @@ RgbColor ruota(uint8_t pos) {               // ruota dei colori 0-255
   pos -= 170;    return RgbColor(pos * 3, 255 - pos * 3, 0);
 }
 
-void segnaModifica() {
-  salvataggioPendente = true;
-  ultimaModifica = millis();
+void segnaModifica(bool salva) {
+  if (salva) {                          // solo colore, luminosita' e zone vanno in flash
+    salvataggioPendente = true;
+    ultimaModifica = millis();
+  }
   ridisegna = true;
 }
 
@@ -205,13 +231,11 @@ void caricaStato() {
   if (!f) { DBG("Nessuno stato salvato, uso i valori iniziali\n"); return; }
   JsonDocument doc;
   if (deserializeJson(doc, f) == DeserializationError::Ok) {
-    st.acceso     = doc["on"]  | st.acceso;
+    // "on" ed "eff" dei file vecchi (firmware precedenti) sono ignorati: sempre acceso, sempre in ciclo
     st.r          = doc["r"]   | st.r;
     st.g          = doc["g"]   | st.g;
     st.b          = doc["b"]   | st.b;
     st.luminosita = doc["bri"] | st.luminosita;
-    uint8_t e     = doc["eff"] | (uint8_t)E_STATICO;
-    st.effetto    = e < N_EFFETTI ? e : (uint8_t)E_STATICO;
     for (uint8_t z = 0; z < N_ZONE; z++) st.zona[z] = doc["zone"][z] | true;
     if (st.luminosita == 0) st.luminosita = 1;
     DBG("Stato caricato\n");
@@ -221,8 +245,8 @@ void caricaStato() {
 
 void salvaStato() {
   JsonDocument doc;
-  doc["on"] = st.acceso; doc["r"] = st.r; doc["g"] = st.g; doc["b"] = st.b;
-  doc["bri"] = st.luminosita; doc["eff"] = st.effetto;
+  doc["r"] = st.r; doc["g"] = st.g; doc["b"] = st.b;
+  doc["bri"] = st.luminosita;
   JsonArray z = doc["zone"].to<JsonArray>();
   for (uint8_t i = 0; i < N_ZONE; i++) z.add(st.zona[i]);
   File f = LittleFS.open("/stato.json", "w");
@@ -234,13 +258,15 @@ void salvaStato() {
 void pubblicaStato() {
   if (!mqtt.connected()) return;
   JsonDocument doc;
-  doc["state"]      = st.acceso ? "ON" : "OFF";
+  doc["state"]      = "ON";                       // sempre acceso
   doc["brightness"] = st.luminosita;
   doc["color_mode"] = "rgb";
   JsonObject c = doc["color"].to<JsonObject>();
   c["r"] = st.r; c["g"] = st.g; c["b"] = st.b;
-  doc["effect"]     = EFFETTI[st.effetto];
-  char buf[256];
+  doc["effect"]     = modalita();                 // voce scelta in HA ("Ciclo automatico" o effetto fisso)
+  doc["effetto_corrente"] = EFFETTI[st.effetto];  // effetto mostrato ora (cambia ogni 10 s nel ciclo)
+  doc["ciclo"]      = st.ciclo;
+  char buf[320];
   size_t n = serializeJson(doc, buf, sizeof(buf));
   mqtt.publish(T_LUCE_STATO, (const uint8_t*)buf, n, true);
 
@@ -297,10 +323,22 @@ void pubblicaDiscovery() {
     doc["supported_color_modes"][0] = "rgb";
     doc["effect"]        = true;
     JsonArray el = doc["effect_list"].to<JsonArray>();
+    el.add(NOME_CICLO);                                       // prima voce: il ciclo automatico
     for (uint8_t i = 0; i < N_EFFETTI; i++) el.add(EFFETTI[i]);
     doc["icon"] = "mdi:pine-tree";
     aggiungiDevice(doc);
     inviaConfig("light", "luce", doc);
+  }
+  // Effetto mostrato ora (utile durante il ciclo, quando la luce dice "Ciclo automatico")
+  {
+    JsonDocument doc;
+    doc["name"]           = "Effetto in corso";
+    doc["unique_id"]      = DEVICE_ID "_effetto_corrente";
+    doc["state_topic"]    = T_LUCE_STATO;
+    doc["value_template"] = "{{ value_json.effetto_corrente }}";
+    doc["icon"]           = "mdi:animation-play";
+    aggiungiDevice(doc);
+    inviaConfig("sensor", "effetto_corrente", doc);
   }
   // Zone (interruttori)
   for (uint8_t z = 0; z < N_ZONE; z++) {
@@ -341,43 +379,49 @@ void pubblicaDiscovery() {
 // ------------------------------- COMANDI (comuni a MQTT, pagina web, pulsante) -
 // Applica un comando luce nel formato JSON di Home Assistant:
 //   {"state":"ON","brightness":1-255,"color":{"r":..,"g":..,"b":..},"effect":"Neve"}
-// Non salva e non pubblica: lo fa chi chiama con fineComando().
-void applicaLuce(JsonVariantConst doc) {
-  if (doc["state"].is<const char*>()) st.acceso = strcmp(doc["state"], "ON") == 0;
+// Sempre acceso: "state" (ON o OFF) e' ignorato. "effect":"Ciclo automatico" avvia il ciclo,
+// un altro effetto lo tiene fisso. Restituisce true se e' cambiato qualcosa da salvare (colore,
+// luminosita'). Non pubblica: lo fa chi chiama con fineComando().
+bool applicaLuce(JsonVariantConst doc) {
+  bool salva = false;
   if (doc["brightness"].is<int>()) {
     int v = doc["brightness"];
     st.luminosita = (uint8_t)constrain(v, 1, 255);
+    salva = true;
   }
   bool haEffetto = false;
   if (doc["effect"].is<const char*>()) {
     uint8_t e = indiceEffetto(doc["effect"]);
-    if (e < N_EFFETTI) { st.effetto = e; haEffetto = true; }
+    if (e == N_EFFETTI)     { if (!st.ciclo) avviaCiclo(); haEffetto = true; }
+    else if (e < N_EFFETTI) { effettoFisso(e); haEffetto = true; }
   }
   if (doc["color"].is<JsonObjectConst>()) {
     st.r = doc["color"]["r"] | st.r;
     st.g = doc["color"]["g"] | st.g;
     st.b = doc["color"]["b"] | st.b;
-    // scelto un colore con un effetto che non lo usa: torna a "Statico"
-    if (!haEffetto && (st.effetto == E_FUOCO || st.effetto == E_ARCOBALENO ||
-                       st.effetto == E_NEVE  || st.effetto == E_BARBA)) st.effetto = E_STATICO;
+    salva = true;
+    // effetto fisso che non usa il colore: torna a "Statico" (nel ciclo il colore vale per gli effetti che lo usano)
+    if (!haEffetto && !st.ciclo && (st.effetto == E_FUOCO || st.effetto == E_ARCOBALENO ||
+                                    st.effetto == E_NEVE  || st.effetto == E_BARBA)) st.effetto = E_STATICO;
   }
+  return salva;
 }
 
 void impostaZona(uint8_t z, bool on) {
   if (z < N_ZONE) st.zona[z] = on;
 }
 
-// dopo ogni comando: ridisegna, salvataggio ritardato (10 s) e stato su MQTT (HA allineato)
-void fineComando() {
-  segnaModifica();
+// dopo ogni comando: ridisegna, salvataggio ritardato (10 s) se serve, stato su MQTT (HA allineato,
+// anche quando HA ha mandato OFF: torna subito ON)
+void fineComando(bool salva) {
+  segnaModifica(salva);
   pubblicaStato();
 }
 
 void comandoLuce(const uint8_t* payload, unsigned int len) {
   JsonDocument doc;
   if (deserializeJson(doc, payload, len) != DeserializationError::Ok) { DBG("JSON non valido\n"); return; }
-  applicaLuce(doc.as<JsonVariantConst>());
-  fineComando();
+  fineComando(applicaLuce(doc.as<JsonVariantConst>()));
 }
 
 void callbackMqtt(char* topic, byte* payload, unsigned int len) {
@@ -393,7 +437,7 @@ void callbackMqtt(char* topic, byte* payload, unsigned int len) {
     snprintf(t, sizeof(t), DEVICE_ID "/%s/set", ZONA_ID[z]);
     if (strcmp(topic, t) == 0) {
       impostaZona(z, len == 2 && memcmp(payload, "ON", 2) == 0);
-      fineComando();
+      fineComando(true);
       return;
     }
   }
@@ -408,14 +452,22 @@ void webPagina() {
 
 void webStato() {
   JsonDocument doc;
-  doc["acceso"]     = st.acceso;
+  doc["acceso"]     = true;                                  // sempre acceso (campo tenuto per compatibilita')
   char hex[8];
   snprintf(hex, sizeof(hex), "#%02x%02x%02x", st.r, st.g, st.b);
   doc["colore"]     = hex;
   doc["luminosita"] = (st.luminosita * 100 + 127) / 255;     // 1-100 %
   doc["brightness"] = st.luminosita;                         // 1-255 come HA
-  doc["effetto"]    = EFFETTI[st.effetto];
+  doc["effetto"]    = EFFETTI[st.effetto];                   // effetto mostrato ora
+  doc["ciclo"]      = st.ciclo;                              // true = "Ciclo automatico" attivo
+  doc["modalita"]   = modalita();                            // voce scelta: "Ciclo automatico" o effetto fisso
+  if (st.ciclo) {
+    uint32_t trascorso = (uint32_t)(millis() - inizioPasso);
+    if (trascorso > CICLO_MS) trascorso = CICLO_MS;
+    doc["prossimo_cambio_s"] = (CICLO_MS - trascorso + 999) / 1000;   // secondi al prossimo effetto
+  }
   JsonArray el = doc["effetti"].to<JsonArray>();
+  el.add(NOME_CICLO);
   for (uint8_t i = 0; i < N_EFFETTI; i++) el.add(EFFETTI[i]);
   JsonArray zz = doc["zone"].to<JsonArray>();
   for (uint8_t z = 0; z < N_ZONE; z++) {
@@ -436,11 +488,11 @@ void webStato() {
 }
 
 // POST /api/set - campi facoltativi:
-//   "acceso": true/false        (oppure "state":"ON"/"OFF")
 //   "colore": "#rrggbb"         (oppure "color":{"r","g","b"})
 //   "luminosita": 1-100 (%)     (oppure "brightness": 1-255)
-//   "effetto": "Neve"           (oppure "effect")
+//   "effetto": "Neve" o "Ciclo automatico"   (oppure "effect")
 //   "zone": {"zona_bordi":true, "zona_barba":false, "zona_cappello":true}
+//   "acceso"/"state" sono accettati ma ignorati: sempre acceso
 void webSet() {
   if (!web.hasArg("plain")) { web.send(400, "application/json", "{\"errore\":\"corpo JSON mancante\"}"); return; }
   JsonDocument in;
@@ -449,8 +501,6 @@ void webSet() {
   }
   // traduce i campi della pagina nel formato di Home Assistant e usa la stessa funzione di MQTT
   JsonDocument cmd;
-  if (in["acceso"].is<bool>())          cmd["state"] = in["acceso"].as<bool>() ? "ON" : "OFF";
-  if (in["state"].is<const char*>())    cmd["state"] = in["state"];
   if (in["luminosita"].is<int>()) {
     int p = constrain(in["luminosita"].as<int>(), 1, 100);
     cmd["brightness"] = constrain((p * 255 + 50) / 100, 1, 255);
@@ -467,16 +517,16 @@ void webSet() {
     }
   }
   if (in["color"].is<JsonObject>())     cmd["color"] = in["color"];
-  if (cmd["effect"].is<const char*>() && indiceEffetto(cmd["effect"]) >= N_EFFETTI) {
+  if (cmd["effect"].is<const char*>() && indiceEffetto(cmd["effect"]) > N_EFFETTI) {
     web.send(400, "application/json", "{\"errore\":\"effetto sconosciuto\"}"); return;
   }
 
-  applicaLuce(cmd.as<JsonVariantConst>());
+  bool salva = applicaLuce(cmd.as<JsonVariantConst>());
   if (in["zone"].is<JsonObject>()) {
     for (uint8_t z = 0; z < N_ZONE; z++)
-      if (in["zone"][ZONA_ID[z]].is<bool>()) impostaZona(z, in["zone"][ZONA_ID[z]].as<bool>());
+      if (in["zone"][ZONA_ID[z]].is<bool>()) { impostaZona(z, in["zone"][ZONA_ID[z]].as<bool>()); salva = true; }
   }
-  fineComando();
+  fineComando(salva);
   DBG("Web: comando applicato\n");
   webStato();                                                // risponde con lo stato aggiornato
 }
@@ -544,32 +594,16 @@ void gestisciMqtt() {
 }
 
 // ------------------------------- PULSANTE ------------------------------------
-bool     pulsStabile = false, pulsGrezzo = false, lungoFatto = false;
-uint32_t pulsCambio = 0, pulsPremuto = 0, pulsRilascio = 0;
-uint8_t  numClick = 0;
+bool     pulsStabile = false, pulsGrezzo = false;
+uint32_t pulsCambio = 0;
 
-void clickSingolo() {
-  st.acceso = !st.acceso;
-  DBG("Click: %s\n", st.acceso ? "acceso" : "spento");
-  fineComando();
-}
-
-void clickDoppio() {
-  uint8_t prossimo = LUMINOSITA_PASSI[0];
-  for (uint8_t i = 0; i < sizeof(LUMINOSITA_PASSI); i++) {
-    if (st.luminosita < LUMINOSITA_PASSI[i]) { prossimo = LUMINOSITA_PASSI[i]; break; }
-  }
-  st.luminosita = prossimo;            // da 100 % torna a 30 %
-  st.acceso = true;
-  DBG("Doppio click: luminosita' %u\n", st.luminosita);
-  fineComando();
-}
-
-void pressioneLunga() {
-  st.effetto = (st.effetto + 1) % N_EFFETTI;
-  st.acceso = true;
-  DBG("Pressione lunga: effetto %s\n", EFFETTI[st.effetto]);
-  fineComando();
+// ogni pressione: dal ciclo -> effetto successivo a quello mostrato, fisso; da effetto fisso -> il successivo;
+// dopo l'ultimo effetto (Crescendo) -> "Ciclo automatico" dal primo effetto. Il pulsante non spegne.
+void pressione() {
+  if (!st.ciclo && st.effetto == N_EFFETTI - 1) avviaCiclo();
+  else effettoFisso((st.effetto + 1) % N_EFFETTI);
+  DBG("Pulsante: %s\n", modalita());
+  fineComando(false);                          // l'effetto non si salva
 }
 
 void gestisciPulsante() {
@@ -579,19 +613,20 @@ void gestisciPulsante() {
 
   if (ora - pulsCambio >= DEBOUNCE_MS && grezzo != pulsStabile) {
     pulsStabile = grezzo;
-    if (pulsStabile) {                         // premuto
-      pulsPremuto = ora; lungoFatto = false;
-    } else if (!lungoFatto) {                  // rilasciato dopo una pressione breve
-      numClick++; pulsRilascio = ora;
-      if (numClick >= 2) { numClick = 0; clickDoppio(); }
-    }
+    if (pulsStabile) pressione();              // agisce subito alla pressione (debounce 25 ms)
   }
-  if (pulsStabile && !lungoFatto && ora - pulsPremuto >= LUNGO_MS) {
-    lungoFatto = true; numClick = 0; pressioneLunga();
-  }
-  if (!pulsStabile && numClick == 1 && ora - pulsRilascio >= DOPPIO_MS) {
-    numClick = 0; clickSingolo();
-  }
+}
+
+// ------------------------------- CICLO AUTOMATICO ----------------------------
+void gestisciCiclo() {
+  if (!st.ciclo) return;
+  uint32_t ora = millis();
+  if (ora - inizioPasso < CICLO_MS) return;
+  inizioPasso = ora;
+  st.effetto = (st.effetto + 1) % N_EFFETTI;   // all'infinito, in ordine
+  DBG("Ciclo: %s\n", EFFETTI[st.effetto]);
+  ridisegna = true;                            // niente scrittura in flash
+  pubblicaStato();                             // HA e "Effetto in corso" allineati
 }
 
 // ------------------------------- EFFETTI -------------------------------------
@@ -731,40 +766,42 @@ void effCrescendo(RgbColor* px, uint32_t t) {
     px[i] = (i > BORDI_A || bordiAccesi) ? c : RgbColor(0, 0, 0);
 }
 
+// azzera lo stato interno degli effetti animati: ogni effetto riparte pulito
+void resetEffetti() {
+  for (uint16_t i = 0; i < NUM_LEDS; i++) { fuocoAtt[i] = 100; fuocoObj[i] = 100; scintilla[i] = 0; }
+  for (Fiocco& f : fiocchi) f.attivo = false;
+}
+
 void aggiornaLed() {
   static uint8_t  effPrec = 255;
-  static bool     accesoPrec = false;
   static uint32_t inizioEff = 0;
   uint32_t ora = millis();
   bool veloce = st.effetto == E_STROBO || st.effetto == E_CRESCENDO;
   if (ora - ultimoFrame < (veloce ? FRAME_VELOCE_MS : FRAME_MS)) return;
   ultimoFrame = ora;
-  bool animato = st.acceso && st.effetto != E_STATICO && st.effetto != E_BARBA;
+  bool animato = st.effetto != E_STATICO && st.effetto != E_BARBA;
   if (!animato && !ridisegna) return;
   if (!strip.CanShow()) return;
   ridisegna = false;
 
-  // effetto cambiato o luce riaccesa: le sequenze ripartono dall'inizio
-  bool riparti = st.effetto != effPrec || (st.acceso && !accesoPrec);
-  if (riparti) inizioEff = ora;
-  effPrec = st.effetto; accesoPrec = st.acceso;
+  // effetto cambiato (ciclo, pulsante, HA, pagina web): stato azzerato, le sequenze ripartono dall'inizio
+  bool riparti = st.effetto != effPrec;
+  if (riparti) { inizioEff = ora; resetEffetti(); }
+  effPrec = st.effetto;
 
   static RgbColor px[NUM_LEDS];
-  if (!st.acceso) {
-    for (uint16_t i = 0; i < NUM_LEDS; i++) px[i] = RgbColor(0, 0, 0);
-  } else {
-    switch (st.effetto) {
-      case E_FUOCO:      effFuoco(px);           break;
-      case E_RESPIRO:    effRespiro(px, ora);    break;
-      case E_ARCOBALENO: effArcobaleno(px, ora); break;
-      case E_SCINTILLIO: effScintillio(px);      break;
-      case E_NEVE:       effNeve(px);            break;
-      case E_BARBA:      effBarbaBianca(px);     break;
-      case E_SALITA:     effSalita(px, ora - inizioEff);        break;
-      case E_STROBO:     effStrobo(px, ora, riparti);           break;
-      case E_CRESCENDO:  effCrescendo(px, ora - inizioEff);     break;
-      default:           effStatico(px);         break;
-    }
+  // tempi relativi all'inizio dell'effetto: Respiro e Arcobaleno partono sempre dalla stessa fase
+  switch (st.effetto) {
+    case E_FUOCO:      effFuoco(px);                         break;
+    case E_RESPIRO:    effRespiro(px, ora - inizioEff);      break;
+    case E_ARCOBALENO: effArcobaleno(px, ora - inizioEff);   break;
+    case E_SCINTILLIO: effScintillio(px);                    break;
+    case E_NEVE:       effNeve(px);                          break;
+    case E_BARBA:      effBarbaBianca(px);                   break;
+    case E_SALITA:     effSalita(px, ora - inizioEff);       break;
+    case E_STROBO:     effStrobo(px, ora, riparti);          break;
+    case E_CRESCENDO:  effCrescendo(px, ora - inizioEff);    break;
+    default:           effStatico(px);                       break;
   }
   for (uint16_t i = 0; i < NUM_LEDS; i++) {
     RgbColor c = px[i];
@@ -791,7 +828,8 @@ void setup() {
   if (!LittleFS.begin()) DBG("LittleFS non disponibile\n");
   else caricaStato();
   randomSeed(ESP.getChipId() ^ micros());
-  for (uint16_t i = 0; i < NUM_LEDS; i++) { fuocoAtt[i] = 100; fuocoObj[i] = 100; scintilla[i] = 0; }
+  resetEffetti();
+  avviaCiclo();                                   // all'accensione sempre "Ciclo automatico"
 
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
@@ -830,6 +868,7 @@ void loop() {
   gestisciMqtt();
   web.handleClient();
   gestisciPulsante();
+  gestisciCiclo();
   aggiornaLed();
 
   if (salvataggioPendente && ora - ultimaModifica >= SALVA_RITARDO_MS) salvaStato();

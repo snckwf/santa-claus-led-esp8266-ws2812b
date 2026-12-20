@@ -17,11 +17,13 @@ A **50 cm Santa Claus** (299 × 314 × 500 mm) 3D printed in PLA **one colour pe
 
 ## What it does
 
-- **RGB light in Home Assistant** via MQTT discovery (JSON schema): on/off, colour, brightness, effects
+- **always on**: no on/off (OFF commands from Home Assistant or the web page are ignored, the light stays ON); colour, brightness and zones are still adjustable
+- **Auto cycle** (`Ciclo automatico`): at power-up and after every restart the effects play in order, 10 s each, forever; every effect starts clean
+- **RGB light in Home Assistant** via MQTT discovery (JSON schema): colour, brightness, effects (`Ciclo automatico` is the first item of the effect list; choosing any other effect keeps it fixed), plus an **Effect in progress** sensor
 - **10 effects**: Static, Fireplace, Breathing, Rainbow, Twinkle, Snow, White beard, **Bottom to top** (a soft light front rises from the boots to the pompom using the real height of every LED), **Random strobe**, **Crescendo** (head on, then the trims blink faster and faster from 1 to 15 Hz, then everything on). Effect names in Home Assistant are in Italian: `Statico`, `Fuoco del camino`, `Respiro`, `Arcobaleno`, `Scintillio`, `Neve`, `Barba bianca`, `Dal basso all'alto`, `Strobo casuale`, `Crescendo`
 - **3 zone switches**: trims (LED 1–29), beard and face (30–41), hat (42–49)
 - **web page** for the phone, stored in the firmware (no internet resources, no login: home network), plus a small JSON API (`GET /api/stato`, `POST /api/set`)
-- **push button**: click on/off, double click brightness 30/60/100 %, long press next effect
+- **push button**: every press leaves the cycle and moves to the next effect, which stays fixed; after the last one (Crescendo) it goes back to the auto cycle. The button never switches the light off. The chosen effect is not saved: after a restart it is always the auto cycle
 - **current limit**: 100 % brightness = 80 % of full white → max 2.35 A
 - state saved in flash 10 s after the last change; non-blocking WiFi/MQTT reconnection; OTA updates with password; diagnostics (WiFi signal, uptime, IP)
 
@@ -135,13 +137,14 @@ LEDs: **WS2812B on a 10 mm round PCB, 5 V** (a pack of 100 covers the 49 LEDs pl
 
 | Entity | Type | What |
 |---|---|---|
-| `light.babbo_natale` | RGB light | on/off, colour, brightness, 10 effects |
+| `light.babbo_natale` | RGB light | always ON; colour, brightness, `Ciclo automatico` + 10 effects |
+| `sensor.babbo_natale_effetto_in_corso` | sensor | effect shown right now (changes every 10 s in the cycle) |
 | `switch.babbo_natale_zona_bordi` | config switch | LED 1–29: boot cuffs, coat trims, sleeve cuffs |
 | `switch.babbo_natale_zona_barba_e_viso` | config switch | LED 30–41: beard, moustache, head |
 | `switch.babbo_natale_zona_cappello` | config switch | LED 42–49: hat trim |
 | `sensor.babbo_natale_segnale_wifi` / `_uptime` / `_indirizzo_ip` | diagnostic | WiFi signal (dBm), uptime (s), IP address |
 
-Topics: `babbo_natale/status` (LWT), `babbo_natale/luce/state`, `babbo_natale/luce/set`, `babbo_natale/zona_*/set|state`, `babbo_natale/diag`. Discovery is published again when Home Assistant restarts.
+Topics: `babbo_natale/status` (LWT), `babbo_natale/luce/state` (JSON with `effect` = selected item, `effetto_corrente` = effect shown now, `ciclo` = true/false), `babbo_natale/luce/set`, `babbo_natale/zona_*/set|state`, `babbo_natale/diag`. Discovery is published again when Home Assistant restarts.
 
 ## Getting started
 
@@ -151,7 +154,7 @@ Topics: `babbo_natale/status` (LWT), `babbo_natale/luce/state`, `babbo_natale/lu
 3. First upload via USB: `arduino-cli upload -p COMx --fqbn esp8266:esp8266:d1_mini babbo_natale_50cm`; later updates over WiFi (OTA).
 4. In Home Assistant (MQTT integration with a broker, e.g. Mosquitto) the "Babbo Natale" device appears by itself.
 5. Check it: `mosquitto_sub -h 192.168.1.100 -u IL_TUO_UTENTE_MQTT -P LA_TUA_PASSWORD_MQTT -t 'babbo_natale/#' -v` must show `babbo_natale/status online`; then
-   `mosquitto_pub -h 192.168.1.100 -u IL_TUO_UTENTE_MQTT -P LA_TUA_PASSWORD_MQTT -t babbo_natale/luce/set -m '{"state":"ON","effect":"Fuoco del camino"}'`.
+   `mosquitto_pub -h 192.168.1.100 -u IL_TUO_UTENTE_MQTT -P LA_TUA_PASSWORD_MQTT -t babbo_natale/luce/set -m '{"effect":"Fuoco del camino"}'` (fixed effect) and `-m '{"effect":"Ciclo automatico"}'` (back to the cycle). `GET /api/stato` also returns `effetto` (effect shown now), `ciclo`, `modalita` and `prossimo_cambio_s`.
 
 ## Customize
 

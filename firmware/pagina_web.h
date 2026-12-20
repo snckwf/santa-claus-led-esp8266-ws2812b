@@ -1,5 +1,5 @@
 /*
-  Babbo Natale luminoso 50 cm - pagina web di controllo (ultima modifica 09/12/2026)
+  Babbo Natale luminoso 50 cm - pagina web di controllo (ultima modifica 20/12/2026)
   Servita dall'ESP8266 su http://<IP>/ e http://babbo-natale.local/
   Pagina unica, nessuna risorsa esterna (funziona anche senza internet).
   Usa: GET /api/stato (ogni 2 s) e POST /api/set (JSON con i campi da cambiare).
@@ -61,8 +61,8 @@ footer{text-align:center;color:#cfe0d3;font-size:.75rem;padding:4px 0 20px}
 </header>
 <main>
  <div class="card">
-  <div class="riga"><label for="acceso" class="grande">Acceso</label>
-   <label class="sw"><input type="checkbox" id="acceso"><span></span></label></div>
+  <div class="riga"><span class="grande">In corso</span><span class="grande" id="corrente">--</span></div>
+  <div class="nota" id="ciclonota">Sempre acceso</div>
  </div>
 
  <div class="card">
@@ -114,7 +114,10 @@ function segnale(r){
 
 function aggiorna(s){
  $('conn').style.display='none';
- if(libero('acceso')) $('acceso').checked=s.acceso;
+ $('corrente').textContent=s.effetto;
+ $('ciclonota').textContent=s.ciclo
+  ?'Sempre acceso · Ciclo automatico: prossimo effetto tra '+s.prossimo_cambio_s+' s'
+  :'Sempre acceso · effetto fisso (pulsante: effetto successivo)';
  if(libero('colore')) $('colore').value=s.colore;
  if(libero('lum')){ $('lum').value=s.luminosita; $('lumv').textContent=s.luminosita+' %'; }
  if(!effettiPronti){
@@ -122,7 +125,7 @@ function aggiorna(s){
   s.effetti.forEach(e=>{const o=document.createElement('option');o.value=o.textContent=e;sel.appendChild(o);});
   effettiPronti=true;
  }
- if(libero('effetto')) $('effetto').value=s.effetto;
+ if(libero('effetto')) $('effetto').value=s.modalita;
  if(!zonePronte){
   const box=$('zone'); box.innerHTML='';
   s.zone.forEach(z=>{
@@ -168,12 +171,11 @@ async function spedisci(){
  }catch(e){ $('conn').style.display='block'; }
 }
 
-$('acceso').addEventListener('change',e=>{tocca('acceso');invia({acceso:e.target.checked},true);});
-$('colore').addEventListener('input',e=>{tocca('colore');invia({colore:e.target.value,acceso:true});});
-$('colore').addEventListener('change',e=>{tocca('colore');invia({colore:e.target.value,acceso:true},true);});
+$('colore').addEventListener('input',e=>{tocca('colore');invia({colore:e.target.value});});
+$('colore').addEventListener('change',e=>{tocca('colore');invia({colore:e.target.value},true);});
 $('lum').addEventListener('input',e=>{tocca('lum');$('lumv').textContent=e.target.value+' %';invia({luminosita:+e.target.value});});
 $('lum').addEventListener('change',e=>{tocca('lum');invia({luminosita:+e.target.value},true);});
-$('effetto').addEventListener('change',e=>{tocca('effetto');invia({effetto:e.target.value,acceso:true},true);});
+$('effetto').addEventListener('change',e=>{tocca('effetto');invia({effetto:e.target.value},true);});
 
 leggi();
 setInterval(()=>{ if(!document.hidden) leggi(); },2000);
