@@ -9,7 +9,7 @@
 
 ![Glowing 50 cm Santa Claus](images/cover.png)
 
-> 🚧 **Work in progress: not printed/assembled yet.** The model is split and checked (watertight parts, no collisions, outer skin identical to the original sculpture), the assembly guide is ready and the firmware **runs on a real Wemos D1 mini** with Home Assistant, but the figure **has not been printed or assembled yet**. Images are renders. Boots and base plates may still change (the third screw of each base plate is missing): photos, a video and fixes will follow.
+> The model is split and checked (watertight parts, no collisions, outer skin identical to the original sculpture), the assembly guide is ready and the firmware **runs on a real Wemos D1 mini** with Home Assistant, but the figure **has not been printed or assembled yet**. Images are renders. Boots and base plates may still change (the third screw of each base plate is missing): photos, a video and fixes will follow.
 
 A **50 cm Santa Claus** (299 × 314 × 500 mm) 3D printed in PLA **one colour per part**: no filament changes, no AMS, no purge towers. **25 hollow shells** are glued together like a puzzle, with the seams hidden at the bottom of the grooves of the sculpture. **49 WS2812B LEDs** sit behind the thin white parts (beard, fur trims, cuffs, boot cuffs), which glow when the LEDs are on while the coloured parts stay solid. A **Wemos D1 mini** in the right boot drives them, controlled from **Home Assistant** (MQTT discovery), a **web page** on the phone or a **push button**.
 
