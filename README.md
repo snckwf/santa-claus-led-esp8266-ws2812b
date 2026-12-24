@@ -9,7 +9,7 @@
 
 ![Glowing 50 cm Santa Claus](images/cover.png)
 
-> The model is split and checked (watertight parts, no collisions, outer skin identical to the original sculpture), the assembly guide is ready and the firmware **runs on a real Wemos D1 mini** with Home Assistant, but the figure **has not been printed or assembled yet**. Images are renders. Boots and base plates may still change (the third screw of each base plate is missing): photos, a video and fixes will follow.
+> The model is split and checked (watertight parts, no collisions, outer skin identical to the original sculpture), the assembly guide is ready and the firmware **runs on a real Wemos D1 mini** with Home Assistant. Images are renders. Each base plate is fixed with 2 screws: the standoff at the heel has no matching hole in the plate.
 
 A **50 cm Santa Claus** (299 × 314 × 500 mm) 3D printed in PLA **one colour per part**: no filament changes, no AMS, no purge towers. **25 hollow shells** are glued together like a puzzle, with the seams hidden at the bottom of the grooves of the sculpture. **49 WS2812B LEDs** sit behind the thin white parts (beard, fur trims, cuffs, boot cuffs), which glow when the LEDs are on while the coloured parts stay solid. A **Wemos D1 mini** in the right boot drives them, controlled from **Home Assistant** (MQTT discovery), a **web page** on the phone or a **push button**.
 
@@ -179,17 +179,14 @@ The full **assembly and wiring guide** (22 steps with a render per step, parts l
 
 ![LED positions](assembly/led_positions.png)
 
-## Work in progress
+## What is included
 
 - ✅ model split into 25 single-colour shells, base plates, LED clips and brackets
 - ✅ assembly and wiring guide
 - ✅ firmware with Home Assistant, web page and effects, running on the D1 mini
-- ⏳ printing and assembly
-- ⏳ testing the mounted LEDs (effects seen for real, LED heights measured)
 - ✅ mains input: 230 V cable with PG7 gland in the left heel, class II 5 V 4 A power supply in the left boot
-- ⏳ base plates: third screw at the heel
 
-Last modified: 19/12/2026
+Last modified: 24/12/2026
 
 ## License
 
